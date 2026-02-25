@@ -1,0 +1,287 @@
+{% extends "attendance/base.html" %}
+{% block title %}{{ emp.name }} — Detail Kehadiran{% endblock %}
+
+{% block nav_extra %}
+<div style="display:flex;align-items:center;gap:8px;margin-left:auto;">
+  <a href="{% url 'dashboard' %}" class="nav-link">← Dashboard</a>
+  <span class="nav-period">{{ period }}</span>
+</div>
+{% endblock %}
+
+{% block head %}
+<style>
+.emp-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+.emp-title { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; }
+.emp-nip-line { font-family: var(--mono-font); font-size: 12px; color: var(--gray-400); margin-top: 4px; }
+
+/* RECAP BADGES */
+.recap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin-bottom: 28px;
+}
+.recap-card {
+  background: var(--white);
+  border: var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  border-top: 3px solid transparent;
+}
+.recap-num { font-family: var(--mono-font); font-size: 24px; font-weight: 500; line-height: 1; margin-top: 4px; }
+.recap-lbl { font-size: 11px; color: var(--gray-500); margin-top: 4px; }
+
+/* STATUS LIST */
+.status-list { display: flex; flex-direction: column; gap: 1px; }
+.status-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--white);
+  border: var(--border);
+  border-radius: 0;
+  font-size: 13px;
+}
+.status-item:first-child { border-radius: var(--radius) var(--radius) 0 0; }
+.status-item:last-child  { border-radius: 0 0 var(--radius) var(--radius); }
+.status-item + .status-item { border-top: none; }
+.si-count { font-family: var(--mono-font); font-weight: 500; min-width: 32px; }
+.si-label { color: var(--gray-500); flex: 1; font-size: 12px; }
+.si-bar { flex: 2; height: 4px; background: var(--gray-100); border-radius: 2px; overflow: hidden; }
+.si-fill { height: 100%; border-radius: 2px; }
+
+/* CALENDAR */
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+.cal-head {
+  text-align: center;
+  font-size: 10px;
+  color: var(--gray-400);
+  padding: 4px 0;
+  font-weight: 600;
+}
+.cal-day {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  border: 1px solid var(--gray-100);
+  background: var(--white);
+  position: relative;
+  transition: transform 0.1s;
+}
+.cal-day:not(.cal-empty):hover { transform: scale(1.08); z-index: 2; }
+.cal-empty { border-color: transparent; background: transparent; }
+.cal-num { font-size: 12px; font-weight: 600; line-height: 1; color: var(--gray-700); }
+.cal-code { font-family: var(--mono-font); font-size: 9px; margin-top: 2px; }
+.cal-late-dot {
+  position: absolute;
+  bottom: 3px; right: 3px;
+  width: 4px; height: 4px;
+  background: var(--red);
+  border-radius: 50%;
+}
+/* day states */
+.d-HN   { background: var(--green-light);  border-color: #bbf7d0; }
+.d-HN .cal-num  { color: var(--green); }
+.d-HN .cal-code { color: var(--green); }
+.d-TM1, .d-TMM { background: var(--yellow-light); border-color: #fde68a; }
+.d-TM1 .cal-num, .d-TMM .cal-num  { color: var(--yellow); }
+.d-TM1 .cal-code, .d-TMM .cal-code { color: var(--yellow); }
+.d-PC1, .d-PCM { background: var(--red-light);    border-color: #fca5a5; }
+.d-PC1 .cal-num, .d-PCM .cal-num  { color: var(--red); }
+.d-PC1 .cal-code, .d-PCM .cal-code { color: var(--red); }
+.d-TK { background: var(--gray-50); }
+.d-TK .cal-num  { color: var(--gray-300); }
+.d-TK .cal-code { color: var(--gray-300); }
+.d-DL   { background: var(--blue-light);   border-color: #93c5fd; }
+.d-DL .cal-num  { color: var(--blue); }
+.d-DL .cal-code { color: var(--blue); }
+.d-CM   { background: var(--purple-light); border-color: #c4b5fd; }
+.d-CM .cal-num  { color: var(--purple); }
+.d-CM .cal-code { color: var(--purple); }
+.d-mixed { background: var(--orange-light); border-color: #fdba74; }
+.d-mixed .cal-num  { color: var(--orange); }
+.d-mixed .cal-code { color: var(--orange); }
+
+/* LEGEND */
+.legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--gray-500); }
+.legend-box { width: 12px; height: 12px; border-radius: 2px; }
+
+/* LOG TABLE */
+.log-table .day-col { font-family: var(--mono-font); font-size: 12px; color: var(--gray-400); width: 40px; }
+.log-table .time-col { font-family: var(--mono-font); font-size: 12px; }
+.log-table .hours-col { font-family: var(--mono-font); font-size: 12px; color: var(--blue); font-weight: 500; }
+.log-table .late-col { font-family: var(--mono-font); font-size: 12px; color: var(--yellow); }
+.log-table .absent-row td { opacity: 0.45; }
+
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) {
+  .two-col { grid-template-columns: 1fr; }
+  .emp-header { flex-direction: column; }
+}
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="page">
+
+  <!-- HEADER -->
+  <div class="emp-header">
+    <div>
+      <div class="emp-title">{{ emp.name }}</div>
+      <div class="emp-nip-line">NIP {{ emp.nip }}</div>
+    </div>
+  </div>
+
+  <!-- RECAP CARDS -->
+  <div class="recap-grid">
+    <div class="recap-card" style="border-top-color:var(--green)">
+      <div class="recap-lbl">Hari Kerja</div>
+      <div class="recap-num" style="color:var(--green)">{{ emp.work_days }}</div>
+    </div>
+    <div class="recap-card" style="border-top-color:var(--blue)">
+      <div class="recap-lbl">Total Jam Kerja</div>
+      <div class="recap-num" style="color:var(--blue)">{{ emp.total_work_hours }}<span style="font-size:14px"> j</span></div>
+    </div>
+    <div class="recap-card" style="border-top-color:var(--yellow)">
+      <div class="recap-lbl">Keterlambatan</div>
+      <div class="recap-num" style="color:var(--yellow)">{{ emp.late_display }}</div>
+    </div>
+    <div class="recap-card" style="border-top-color:var(--red)">
+      <div class="recap-lbl">Tidak Hadir (TK)</div>
+      <div class="recap-num" style="color:var(--red)">{{ emp.status_breakdown.TK|default:0 }}</div>
+    </div>
+    <div class="recap-card" style="border-top-color:var(--blue)">
+      <div class="recap-lbl">Dinas Luar (DL)</div>
+      <div class="recap-num" style="color:var(--blue)">{{ emp.status_breakdown.DL|default:0 }}</div>
+    </div>
+    <div class="recap-card" style="border-top-color:var(--purple)">
+      <div class="recap-lbl">Cuti (CM)</div>
+      <div class="recap-num" style="color:var(--purple)">{{ emp.status_breakdown.CM|default:0 }}</div>
+    </div>
+  </div>
+
+  <!-- STATUS + CALENDAR -->
+  <div class="two-col" style="margin-bottom:28px;">
+
+    <div class="card">
+      <div class="card-header"><h2>Rekap Status</h2></div>
+      <div class="card-body" style="padding:0;">
+        <div class="status-list">
+          {% for s in status_rows %}
+          {% with total=emp.work_days|add:emp.status_breakdown.TK|default:31 %}
+          <div class="status-item">
+            <span class="tag {% if s.code == 'HN' %}tag-HN{% elif s.code == 'TK' %}tag-TK{% elif s.code == 'DL' %}tag-DL{% elif s.code == 'CM' %}tag-CM{% elif s.code == 'TM1' or s.code == 'TMM' %}tag-TM1{% else %}tag-PC1{% endif %}">{{ s.code }}</span>
+            <span class="si-label">{{ s.label }}</span>
+            <div class="si-bar">
+              <div class="si-fill" style="width:{% widthratio s.count 31 100 %}%;background:{{ s.color }}"></div>
+            </div>
+            <span class="si-count" style="color:{{ s.color }}">{{ s.count }}</span>
+          </div>
+          {% endwith %}
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h2>Kalender {{ period }}</h2></div>
+      <div class="card-body">
+        <div class="legend">
+          <div class="legend-item"><div class="legend-box" style="background:var(--green-light);border:1px solid #bbf7d0"></div> HN</div>
+          <div class="legend-item"><div class="legend-box" style="background:var(--yellow-light);border:1px solid #fde68a"></div> TM1</div>
+          <div class="legend-item"><div class="legend-box" style="background:var(--red-light);border:1px solid #fca5a5"></div> PC1</div>
+          <div class="legend-item"><div class="legend-box" style="background:var(--gray-50);border:1px solid var(--gray-200)"></div> TK</div>
+          <div class="legend-item"><div class="legend-box" style="background:var(--blue-light);border:1px solid #93c5fd"></div> DL</div>
+          <div class="legend-item"><span style="color:var(--red);font-size:8px">●</span> Terlambat</div>
+        </div>
+        <div class="calendar">
+          <div class="cal-head">Min</div><div class="cal-head">Sen</div>
+          <div class="cal-head">Sel</div><div class="cal-head">Rab</div>
+          <div class="cal-head">Kam</div><div class="cal-head">Jum</div>
+          <div class="cal-head">Sab</div>
+          {# Jan 2026 starts Thursday = 4 empty cells offset #}
+          <div class="cal-day cal-empty"></div>
+          <div class="cal-day cal-empty"></div>
+          <div class="cal-day cal-empty"></div>
+          <div class="cal-day cal-empty"></div>
+          {% for a in emp.attendance %}
+          {% with s=a.status %}
+          <div class="cal-day
+            {% if s == 'HN' %}d-HN
+            {% elif s == 'TM1' or s == 'TMM' %}d-TM1
+            {% elif s == 'PC1' or s == 'PCM' %}d-PC1
+            {% elif s == 'DL' %}d-DL
+            {% elif s == 'CM' %}d-CM
+            {% elif s == 'TM1-PC1' %}d-mixed
+            {% else %}d-TK{% endif %}"
+            title="{{ a.day }} — {{ s|default:'—' }}{% if a.time_in %} | Masuk: {{ a.time_in }}{% endif %}{% if a.time_out %} | Keluar: {{ a.time_out }}{% endif %}{% if a.late_minutes > 0 %} | Terlambat: {{ a.late_minutes }}m{% endif %}">
+            <div class="cal-num">{{ a.day }}</div>
+            <div class="cal-code">{{ s|default:"—" }}</div>
+            {% if a.late_minutes > 0 %}<div class="cal-late-dot"></div>{% endif %}
+          </div>
+          {% endwith %}
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- DAILY LOG -->
+  <div class="card" style="overflow:hidden;overflow-x:auto;">
+    <div class="card-header"><h2>Log Harian</h2></div>
+    <table class="log-table">
+      <thead>
+        <tr>
+          <th>Tgl</th>
+          <th>Jam Masuk</th>
+          <th>Jam Keluar</th>
+          <th>Jam Kerja</th>
+          <th>Status</th>
+          <th>Terlambat</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in emp.attendance %}
+        <tr class="{% if not a.time_in and a.status == 'TK' %}absent-row{% endif %}">
+          <td class="day-col">{{ a.day }}</td>
+          <td class="time-col">{{ a.time_in|default:"—" }}</td>
+          <td class="time-col">{{ a.time_out|default:"—" }}</td>
+          <td class="hours-col">{% if a.work_hours %}{{ a.work_hours }} j{% else %}—{% endif %}</td>
+          <td>
+            {% if a.status %}
+            <span class="tag
+              {% if a.status == 'HN' %}tag-HN
+              {% elif a.status == 'TK' %}tag-TK
+              {% elif a.status == 'DL' %}tag-DL
+              {% elif a.status == 'CM' %}tag-CM
+              {% elif a.status == 'TM1' or a.status == 'TMM' %}tag-TM1
+              {% else %}tag-PC1{% endif %}">{{ a.status }}</span>
+            {% else %}—{% endif %}
+          </td>
+          <td class="late-col">{% if a.late_minutes > 0 %}{{ a.late_minutes }} mnt{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</div>
+{% endblock %}

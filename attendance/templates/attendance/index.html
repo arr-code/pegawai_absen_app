@@ -1,0 +1,218 @@
+{% extends "attendance/base.html" %}
+{% block title %}Dashboard Kehadiran — Januari 2026{% endblock %}
+{% block nav_index %}active{% endblock %}
+
+{% block content %}
+<div class="container">
+
+  <div class="page-header">
+    <div class="page-title">REKAP <span>KEHADIRAN</span></div>
+    <div class="page-sub">Bank Sultra &mdash; Januari 2026 &mdash; {{ total_employees }} Pegawai</div>
+  </div>
+
+  <!-- GLOBAL STATS -->
+  <div class="stats-grid">
+    <div class="stat-card blue">
+      <div class="stat-label">Total Pegawai</div>
+      <div class="stat-value">{{ total_employees }}</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Total Hari Hadir</div>
+      <div class="stat-value">{{ total_hadir }}</div>
+    </div>
+    <div class="stat-card purple">
+      <div class="stat-label">Total Jam Kerja</div>
+      <div class="stat-value">{{ total_work_hours }}<span style="font-size:14px;font-weight:400"> j</span></div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-label">Total Keterlambatan</div>
+      <div class="stat-value">{{ total_late_hours }}<span style="font-size:14px;font-weight:400"> j</span></div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">Total Absen (TK)</div>
+      <div class="stat-value">{{ total_absent }}</div>
+    </div>
+  </div>
+
+  <!-- STATUS BREAKDOWN -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-title">Distribusi Status Kehadiran</div>
+      <div class="section-count">{{ total_entries }} total entri</div>
+    </div>
+    <div class="status-bar-wrap">
+      {% for s in all_status %}
+      <div class="sbar-row">
+        <span class="sbar-code pill {% if s.code == 'HN' %}s-HN{% elif s.code == 'TK' %}s-TK{% elif s.code == 'DL' %}s-DL{% elif s.code == 'CM' %}s-CM{% elif s.code in 'TM1 TMM' %}s-TM1{% else %}s-PC1{% endif %}">{{ s.code }}</span>
+        <span class="sbar-label">{{ s.label }}</span>
+        <div class="sbar-track">
+          <div class="sbar-fill" style="width:{% widthratio s.count total_entries 100 %}%; background:{{ s.color }};"></div>
+        </div>
+        <span class="sbar-count" style="color:{{ s.color }}">{{ s.count }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- LEADERBOARD -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-title">Leaderboard Bulan Ini</div>
+    </div>
+    <div class="lb-grid">
+
+      <div class="lb-card">
+        <div class="lb-card-header">
+          <span style="color:var(--green)">▲</span> Jam Kerja Terbanyak
+        </div>
+        {% for e in top_hours %}
+        <a href="{% url 'employee_detail' e.nip %}" class="lb-row">
+          <span class="lb-rank {% if forloop.counter == 1 %}gold{% elif forloop.counter == 2 %}silver{% elif forloop.counter == 3 %}bronze{% endif %}">{{ forloop.counter }}</span>
+          <span class="lb-name">{{ e.name }}</span>
+          <span class="lb-val" style="color:var(--green)">{{ e.total_work_hours }} j</span>
+        </a>
+        {% endfor %}
+      </div>
+
+      <div class="lb-card">
+        <div class="lb-card-header">
+          <span style="color:var(--yellow)">⚠</span> Keterlambatan Tertinggi
+        </div>
+        {% for e in top_late %}
+        <a href="{% url 'employee_detail' e.nip %}" class="lb-row">
+          <span class="lb-rank {% if forloop.counter == 1 %}gold{% elif forloop.counter == 2 %}silver{% elif forloop.counter == 3 %}bronze{% endif %}">{{ forloop.counter }}</span>
+          <span class="lb-name">{{ e.name }}</span>
+          <span class="lb-val" style="color:var(--yellow)">{{ e.late_display }}</span>
+        </a>
+        {% endfor %}
+      </div>
+
+      <div class="lb-card">
+        <div class="lb-card-header">
+          <span style="color:var(--red)">✕</span> Absen Terbanyak
+        </div>
+        {% for e in top_absent %}
+        <a href="{% url 'employee_detail' e.nip %}" class="lb-row">
+          <span class="lb-rank {% if forloop.counter == 1 %}gold{% elif forloop.counter == 2 %}silver{% elif forloop.counter == 3 %}bronze{% endif %}">{{ forloop.counter }}</span>
+          <span class="lb-name">{{ e.name }}</span>
+          <span class="lb-val" style="color:var(--red)">{{ e.status_breakdown.TK|default:0 }} hari</span>
+        </a>
+        {% endfor %}
+      </div>
+
+    </div>
+  </div>
+
+  <!-- EMPLOYEE TABLE -->
+  <div class="section" style="border-bottom:none; padding-bottom: 60px;">
+    <div class="section-header">
+      <div class="section-title">Semua Pegawai</div>
+      <div class="section-count" id="visibleCount">{{ total_employees }} pegawai</div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input type="text" id="searchInput" placeholder="Cari nama atau NIP..." oninput="filterTable()">
+      </div>
+      <button class="sort-btn active" id="btn-name" onclick="sortTable('name')">A–Z</button>
+      <button class="sort-btn" id="btn-hours" onclick="sortTable('hours')">Jam ↓</button>
+      <button class="sort-btn" id="btn-late" onclick="sortTable('late')">Terlambat ↓</button>
+      <button class="sort-btn" id="btn-absent" onclick="sortTable('absent')">Absen ↓</button>
+    </div>
+
+    <div style="overflow-x:auto; border: 1px solid var(--border); border-radius: 10px;">
+      <table class="data-table" id="empTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Nama Pegawai</th>
+            <th>Hari Kerja</th>
+            <th>Jam Kerja</th>
+            <th>Keterlambatan</th>
+            <th>Status Kehadiran</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="empTableBody">
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const STATUS_COLORS = {
+  HN:'var(--green)', TM1:'var(--yellow)', TMM:'var(--orange)',
+  PC1:'var(--red)', PCM:'var(--red)', TK:'#4a5568',
+  DL:'var(--blue)', CM:'var(--purple)'
+};
+const STATUS_CLASS = {
+  HN:'s-HN', TM1:'s-TM1', TMM:'s-TM1', PC1:'s-PC1',
+  PCM:'s-PC1', TK:'s-TK', DL:'s-DL', CM:'s-CM'
+};
+
+const DATA = {{ employees_json|safe }};
+let currentSort = 'name';
+let sortDir = 1;
+let currentData = [...DATA];
+
+function pillHTML(code, count) {
+  const cls = STATUS_CLASS[code] || 's-other';
+  return `<span class="pill ${cls}" title="${code}">${code}: ${count}</span>`;
+}
+
+function renderRow(e, idx) {
+  const pills = Object.entries(e.status_breakdown)
+    .map(([k,v]) => pillHTML(k, v)).join(' ');
+  const lateColor = e.total_late_minutes > 120 ? 'var(--red)' :
+                    e.total_late_minutes > 30  ? 'var(--yellow)' : 'var(--text2)';
+  return `<tr>
+    <td class="rank-num" style="color:var(--text3)">${idx+1}</td>
+    <td>
+      <div class="name-cell">${e.name}</div>
+      <div class="nip-cell">${e.nip}</div>
+    </td>
+    <td><span class="num num-green">${e.work_days}</span> <span style="font-size:10px;color:var(--text3)">hari</span></td>
+    <td><span class="num num-blue">${e.total_work_hours}</span> <span style="font-size:10px;color:var(--text3)">jam</span></td>
+    <td><span class="num" style="color:${lateColor}">${e.late_display}</span></td>
+    <td style="max-width:280px">${pills}</td>
+    <td><a href="/pegawai/${e.nip}/" class="detail-link">Detail →</a></td>
+  </tr>`;
+}
+
+function renderTable() {
+  const body = document.getElementById('empTableBody');
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  let filtered = currentData.filter(e =>
+    e.name.toLowerCase().includes(q) || e.nip.includes(q)
+  );
+  body.innerHTML = filtered.map((e, i) => renderRow(e, i)).join('');
+  document.getElementById('visibleCount').textContent = filtered.length + ' pegawai';
+}
+
+function sortTable(key) {
+  if (currentSort === key) sortDir *= -1;
+  else { currentSort = key; sortDir = key === 'name' ? 1 : -1; }
+
+  currentData.sort((a, b) => {
+    if (key === 'name')   return sortDir * a.name.localeCompare(b.name);
+    if (key === 'hours')  return sortDir * (a.total_work_hours - b.total_work_hours);
+    if (key === 'late')   return sortDir * (a.total_late_minutes - b.total_late_minutes);
+    if (key === 'absent') return sortDir * ((a.status_breakdown.TK||0) - (b.status_breakdown.TK||0));
+  });
+
+  document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn-'+key).classList.add('active');
+  renderTable();
+}
+
+function filterTable() { renderTable(); }
+
+// Init
+renderTable();
+</script>
+{% endblock %}

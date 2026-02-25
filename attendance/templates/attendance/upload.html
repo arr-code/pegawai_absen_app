@@ -1,0 +1,165 @@
+{% extends "attendance/base.html" %}
+{% block title %}Upload File — Rekap Kehadiran{% endblock %}
+
+{% block head %}
+<style>
+.upload-page {
+  min-height: calc(100vh - 52px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+}
+.upload-box {
+  background: var(--white);
+  border: var(--border);
+  border-radius: var(--radius);
+  padding: 48px;
+  width: 100%;
+  max-width: 440px;
+}
+.upload-icon {
+  width: 44px; height: 44px;
+  background: var(--gray-100);
+  border-radius: var(--radius);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+  margin-bottom: 20px;
+}
+.upload-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--gray-900);
+  margin-bottom: 6px;
+}
+.upload-desc {
+  font-size: 13px;
+  color: var(--gray-500);
+  margin-bottom: 28px;
+  line-height: 1.6;
+}
+.drop-zone {
+  border: 2px dashed var(--gray-200);
+  border-radius: var(--radius);
+  padding: 32px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  margin-bottom: 16px;
+  position: relative;
+}
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color: var(--gray-400);
+  background: var(--gray-50);
+}
+.drop-zone input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.drop-zone-text { font-size: 13px; color: var(--gray-500); }
+.drop-zone-text strong { color: var(--gray-700); }
+.drop-zone-hint { font-size: 11px; color: var(--gray-400); margin-top: 4px; }
+.file-name {
+  font-family: var(--mono-font);
+  font-size: 12px;
+  color: var(--green);
+  margin-top: 8px;
+  display: none;
+}
+.btn-primary {
+  width: 100%;
+  background: var(--gray-900);
+  color: var(--white);
+  border: none;
+  border-radius: var(--radius);
+  padding: 10px 20px;
+  font-family: var(--body-font);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.btn-primary:hover { background: var(--gray-700); }
+.btn-primary:disabled { background: var(--gray-300); cursor: not-allowed; }
+.error-msg {
+  background: var(--red-light);
+  border: 1px solid #fca5a5;
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--red);
+  margin-bottom: 16px;
+}
+.format-note {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: var(--border);
+  font-size: 12px;
+  color: var(--gray-400);
+  line-height: 1.7;
+}
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="upload-page">
+  <div class="upload-box">
+    <div class="upload-icon">📊</div>
+    <div class="upload-title">Upload Data Kehadiran</div>
+    <div class="upload-desc">Upload file Excel rekap kehadiran pegawai untuk melihat dashboard dan analisis lengkap.</div>
+
+    {% if error %}
+    <div class="error-msg">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" id="uploadForm">
+      {% csrf_token %}
+      <div class="drop-zone" id="dropZone">
+        <input type="file" name="excel_file" id="fileInput" accept=".xlsx,.xls" required>
+        <div class="drop-zone-text"><strong>Klik untuk pilih file</strong> atau drag & drop</div>
+        <div class="drop-zone-hint">.xlsx &nbsp;·&nbsp; max 10 MB</div>
+        <div class="file-name" id="fileName"></div>
+      </div>
+      <button type="submit" class="btn-primary" id="submitBtn" disabled>
+        Proses File →
+      </button>
+    </form>
+
+    <div class="format-note">
+      Format: kolom No, NIP, Nama, Tahun, Bulan diikuti data kehadiran per tanggal (In, Rest, Out, Status, Late).
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const input = document.getElementById('fileInput');
+const btn = document.getElementById('submitBtn');
+const fileName = document.getElementById('fileName');
+const dropZone = document.getElementById('dropZone');
+
+input.addEventListener('change', () => {
+  if (input.files.length) {
+    fileName.textContent = input.files[0].name;
+    fileName.style.display = 'block';
+    btn.disabled = false;
+  }
+});
+
+['dragover','dragenter'].forEach(e => {
+  dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.add('drag-over'); });
+});
+['dragleave','drop'].forEach(e => {
+  dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.remove('drag-over'); });
+});
+
+document.getElementById('uploadForm').addEventListener('submit', () => {
+  btn.disabled = true;
+  btn.textContent = 'Memproses...';
+});
+</script>
+{% endblock %}

@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Django
+*.log
+db.sqlite3
+staticfiles/
+django_sessions/
+media/
+
+# Secrets
+.env
+
+# Docker
+.dockerignore
+
+# Virtual env
+venv/
+.venv/
+env/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Files
+*.csv
+*.json
+*.xml
+*.xlsx
