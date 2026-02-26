@@ -1,0 +1,228 @@
+{% extends "attendance/base.html" %}
+{% block title %}Daftar Pegawai{% endblock %}
+
+{% block topbar_content %}
+<span class="topbar-title">Daftar Pegawai</span>
+{% if has_data %}<span class="nav-period">{{ total }} pegawai</span>{% endif %}
+{% endblock %}
+
+{% block head %}
+<style>
+.upload-bar {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  padding: 12px 20px; background: var(--gray-50); border: var(--border);
+  border-radius: var(--radius); margin-bottom: 20px;
+}
+.upload-bar input[type="file"] {
+  font-family: var(--body-font); font-size: 13px; color: var(--gray-700); flex: 1; min-width: 0;
+}
+.btn-upload {
+  height: 34px; padding: 0 16px; background: var(--gray-900); color: var(--white);
+  border: none; border-radius: var(--radius); font-family: var(--body-font);
+  font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;
+}
+.btn-upload:hover { opacity: 0.8; }
+.btn-clear {
+  height: 34px; padding: 0 14px; background: none; color: var(--gray-500);
+  border: var(--border); border-radius: var(--radius); font-family: var(--body-font);
+  font-size: 12px; cursor: pointer; white-space: nowrap;
+}
+.btn-clear:hover { background: var(--red-light); color: var(--red); border-color: #fca5a5; }
+
+.toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+.search-wrap { position: relative; flex: 1; min-width: 180px; max-width: 360px; }
+.search-wrap input {
+  width: 100%; height: 34px; padding: 0 10px 0 34px;
+  border: var(--border); border-radius: var(--radius);
+  font-family: var(--body-font); font-size: 13px; color: var(--gray-800);
+  background: var(--white); outline: none;
+}
+.search-wrap input:focus { border-color: var(--gray-400); }
+.search-ic {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+  font-size: 14px; color: var(--gray-400); pointer-events: none;
+}
+.result-count { font-size: 12px; color: var(--gray-400); white-space: nowrap; }
+
+.name-cell { line-height: 1.35; }
+.name-main { font-weight: 500; color: var(--gray-900); }
+.name-nip  { font-family: var(--mono-font); font-size: 11px; color: var(--gray-400); margin-top: 1px; }
+
+.tag-pns  { background: var(--blue-light);   color: var(--blue);   border: 1px solid #93c5fd; }
+.tag-cpns { background: var(--yellow-light); color: var(--yellow); border: 1px solid #fde68a; }
+.tag-p3k  { background: var(--green-light);  color: var(--green);  border: 1px solid #bbf7d0; }
+.tag-hon  { background: var(--gray-100);     color: var(--gray-600); border: var(--border); }
+
+.detail-link {
+  font-size: 12px; color: var(--blue); font-weight: 500;
+  padding: 2px 8px; border: 1px solid #93c5fd; border-radius: 4px;
+  background: var(--blue-light); white-space: nowrap; transition: opacity 0.15s;
+}
+.detail-link:hover { opacity: 0.75; }
+
+/* ── PAGINATION ── */
+.pagination {
+  display: flex; align-items: center; gap: 4px;
+  justify-content: center; margin-top: 0; flex-wrap: wrap;
+}
+.pg-btn {
+  min-width: 32px; height: 32px; padding: 0 8px;
+  border: var(--border); border-radius: var(--radius);
+  font-family: var(--mono-font); font-size: 12px; color: var(--gray-600);
+  background: var(--white); cursor: pointer; transition: background 0.1s;
+  text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+}
+.pg-btn:hover { background: var(--gray-100); }
+.pg-btn.active { background: var(--gray-900); color: var(--white); border-color: var(--gray-900); font-weight: 600; }
+.pg-btn.disabled { opacity: 0.35; pointer-events: none; }
+.pg-info { font-size: 12px; color: var(--gray-400); padding: 0 6px; }
+
+.alert { padding: 10px 16px; border-radius: var(--radius); font-size: 13px; margin-bottom: 16px; }
+.alert-success { background: var(--green-light); color: var(--green); border: 1px solid #bbf7d0; }
+.alert-error   { background: var(--red-light);   color: var(--red);   border: 1px solid #fca5a5; }
+
+.empty-state {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; min-height: 45vh; gap: 12px; text-align: center;
+}
+.empty-icon  { font-size: 42px; }
+.empty-title { font-size: 16px; font-weight: 600; color: var(--gray-700); }
+.empty-sub   { font-size: 13px; color: var(--gray-400); max-width: 300px; line-height: 1.6; }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="page">
+  <div class="section-title" style="margin-bottom:20px;"><h1>Daftar Pegawai</h1></div>
+
+  {% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+  {% if error   %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+  <!-- ── Upload ── -->
+  <div class="upload-bar">
+    <form method="post" enctype="multipart/form-data" style="display:contents;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="upload">
+      <input type="file" name="data_file" accept=".json,.xlsx,.xls">
+      <button type="submit" class="btn-upload">Upload File</button>
+    </form>
+    {% if has_json_file %}
+    <form method="post" style="margin:0;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="autoload">
+      <button type="submit" class="btn-upload" style="background:var(--blue);">Muat data_asn.json</button>
+    </form>
+    {% endif %}
+    {% if has_data %}
+    <form method="post" action="{% url 'clear_pegawai' %}" style="margin:0;">
+      {% csrf_token %}
+      <button type="submit" class="btn-clear">Hapus Data</button>
+    </form>
+    {% endif %}
+  </div>
+
+  {% if has_data %}
+  <!-- ── Toolbar ── -->
+  <form method="get" class="toolbar">
+    <div class="search-wrap">
+      <span class="search-ic">🔍</span>
+      <input type="text" name="q" value="{{ q }}" placeholder="Cari nama, NIP, jabatan, unit kerja…">
+    </div>
+    <button type="submit" style="display:none"></button>
+    <span class="result-count">{{ total }} {% if q %}hasil{% else %}pegawai{% endif %}</span>
+  </form>
+
+  <div class="card" style="overflow:hidden;">
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:40px;">#</th>
+            <th>NIP Baru</th>
+            <th>Nama Pegawai</th>
+            <th>L/P</th>
+            <th>Golongan</th>
+            <th>Jabatan</th>
+            <th>Unit Kerja</th>
+            <th>Status</th>
+            <th style="width:70px;"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in employees %}
+          <tr>
+            <td class="mono" style="color:var(--gray-400);font-size:12px;">{{ e.row_no }}</td>
+            <td class="mono" style="font-size:12px;white-space:nowrap;">{{ e.NIP_BARU|default:"—" }}</td>
+            <td>
+              <div class="name-cell">
+                <div class="name-main">{{ e.nama_lengkap|default:e.NAMA }}</div>
+                {% if e.NIP_LAMA %}<div class="name-nip">{{ e.NIP_LAMA }}</div>{% endif %}
+              </div>
+            </td>
+            <td style="white-space:nowrap;">
+              {% if e.JENIS_KELAMIN == "LAKI-LAKI" %}L
+              {% elif e.JENIS_KELAMIN == "PEREMPUAN" %}P
+              {% else %}{{ e.JENIS_KELAMIN|default:"—" }}{% endif %}
+            </td>
+            <td style="white-space:nowrap;font-size:12px;">{{ e.GOL_AKHIR_NAMA|default:"—" }}</td>
+            <td style="font-size:12px;max-width:200px;">{{ e.JABATAN_NAMA|default:"—" }}</td>
+            <td style="font-size:12px;max-width:180px;color:var(--gray-600);">{{ e.UNOR_NAMA|default:"—" }}</td>
+            <td>
+              {% with s=e.STATUS_CPNS_PNS %}
+              {% if "PNS" in s and "CPNS" not in s %}
+                <span class="tag tag-pns" style="font-size:11px;">PNS</span>
+              {% elif "CPNS" in s %}
+                <span class="tag tag-cpns" style="font-size:11px;">CPNS</span>
+              {% elif "P3K" in s or "PPPK" in s %}
+                <span class="tag tag-p3k" style="font-size:11px;">P3K</span>
+              {% elif s %}
+                <span class="tag tag-hon" style="font-size:11px;">{{ s }}</span>
+              {% else %}—{% endif %}
+              {% endwith %}
+            </td>
+            <td>
+              {% if e.NIP_BARU %}
+              <a href="{% url 'pegawai_detail' e.NIP_BARU %}" class="detail-link">Detail</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="9" style="text-align:center;color:var(--gray-400);padding:28px;font-size:13px;">
+            Tidak ada hasil{% if q %} untuk "{{ q }}"{% endif %}
+          </td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if total_pages > 1 %}
+    <div style="padding:14px 20px;border-top:var(--border);background:var(--gray-50);">
+      <div class="pagination">
+        <a href="?q={{ q }}&page={{ page|add:"-1" }}" class="pg-btn {% if page == 1 %}disabled{% endif %}">‹</a>
+        {% if page_range.0 > 1 %}
+          <a href="?q={{ q }}&page=1" class="pg-btn">1</a>
+          {% if page_range.0 > 2 %}<span class="pg-info">…</span>{% endif %}
+        {% endif %}
+        {% for p in page_range %}
+          <a href="?q={{ q }}&page={{ p }}" class="pg-btn {% if p == page %}active{% endif %}">{{ p }}</a>
+        {% endfor %}
+        {% if page_range|last < total_pages %}
+          {% if page_range|last < total_pages|add:"-1" %}<span class="pg-info">…</span>{% endif %}
+          <a href="?q={{ q }}&page={{ total_pages }}" class="pg-btn">{{ total_pages }}</a>
+        {% endif %}
+        <a href="?q={{ q }}&page={{ page|add:"1" }}" class="pg-btn {% if page == total_pages %}disabled{% endif %}">›</a>
+        <span class="pg-info">Hal {{ page }}/{{ total_pages }}</span>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">👥</div>
+    <div class="empty-title">Belum ada data pegawai</div>
+    <div class="empty-sub">Upload file Excel data pegawai dari SIASN untuk mulai.</div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

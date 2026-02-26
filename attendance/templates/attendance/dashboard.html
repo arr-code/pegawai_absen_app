@@ -1,49 +1,18 @@
 {% extends "attendance/base.html" %}
 {% block title %}Dashboard — {{ period }}{% endblock %}
 
-{% block nav_extra %}
-<div style="display:flex;align-items:center;gap:8px;margin-left:auto;">
-  <div class="nav-links">
-    <a href="{% url 'dashboard' %}" class="nav-link active">Dashboard</a>
-    <a href="{% url 'api_employees' %}" class="nav-link" target="_blank">API JSON</a>
-    <a href="{% url 'upload' %}" class="nav-link">Ganti File</a>
-  </div>
-  <a href="{% url 'export_excel' %}" class="export-btn export-btn-xl" title="Export ke Excel">&#x25A6; Excel</a>
-  <a href="{% url 'export_pdf' %}" class="export-btn export-btn-pdf" title="Export ke PDF">&#x2399; PDF</a>
+{% block topbar_content %}
+<span class="topbar-title">Dashboard Kehadiran</span>
+<span style="margin-left:auto;display:flex;align-items:center;gap:8px;flex-shrink:0;">
   <span class="nav-period">{{ period }}</span>
-</div>
+  <a href="{% url 'clear_session' %}" class="export-btn" style="background:var(--gray-100);color:var(--gray-700);border:var(--border);">🔄 Ganti File</a>
+  <a href="{% url 'export_excel' %}" class="export-btn export-btn-xl">Excel</a>
+  <a href="{% url 'export_pdf' %}" class="export-btn export-btn-pdf">PDF</a>
+</span>
 {% endblock %}
 
 {% block head %}
 <style>
-.export-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 12px;
-  border-radius: var(--radius);
-  font-family: var(--body-font);
-  font-size: 12px;
-  font-weight: 500;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: opacity 0.15s;
-}
-.export-btn:hover { opacity: 0.8; }
-.export-btn-xl  { background: #16a34a; color: #fff; }
-.export-btn-pdf { background: #dc2626; color: #fff; }
-
-.page-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 24px;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.page-heading h1 { font-size: 20px; }
-.page-heading .sub { font-size: 13px; color: var(--gray-400); }
-
 /* STATUS BARS */
 .sbar { display: flex; flex-direction: column; gap: 9px; }
 .sbar-row { display: flex; align-items: center; gap: 12px; font-size: 13px; }
@@ -133,11 +102,6 @@
 
 {% block body %}
 <div class="page">
-
-  <div class="page-heading">
-    <h1>Dashboard Kehadiran</h1>
-    <span class="sub">{{ total_employees }} pegawai &nbsp;·&nbsp; {{ period }}</span>
-  </div>
 
   <!-- STATS -->
   <div class="stats-row">
@@ -237,6 +201,7 @@
             <th>Nama Pegawai</th>
             <th>Hari Kerja</th>
             <th>Jam Kerja</th>
+            <th>Jam Terhitung</th>
             <th>Keterlambatan</th>
             <th>Status</th>
             <th></th>
@@ -249,12 +214,6 @@
 
 </div>
 
-<style>
-@media (max-width: 700px) {
-  .two-col { grid-template-columns: 1fr !important; }
-  .sbar-label { display: none; }
-}
-</style>
 {% endblock %}
 
 {% block scripts %}
@@ -288,7 +247,8 @@ function renderTable() {
       <td style="color:var(--gray-400);font-family:var(--mono-font);font-size:12px">${i+1}</td>
       <td><div class="emp-name">${e.name}</div><div class="emp-nip">${e.nip}</div></td>
       <td><span class="num" style="color:var(--green)">${e.work_days}</span></td>
-      <td><span class="num" style="color:var(--blue)">${e.total_work_hours} j</span></td>
+      <td><span class="num" style="color:var(--gray-500)">${e.total_work_hours} j</span></td>
+      <td><span class="num" style="color:var(--blue)">${e.jam_kerja_terhitung} j</span></td>
       <td><span class="num" style="${lateStyle}">${e.late_display}</span></td>
       <td><div class="tags">${tags}</div></td>
       <td><a href="/pegawai/${e.nip}/" class="link-detail">Detail →</a></td>
@@ -301,7 +261,7 @@ function sortTable(key) {
   else { currentSort = key; sortDir = (key === 'name') ? 1 : -1; }
   sorted.sort((a, b) => {
     if (key === 'name')   return sortDir * a.name.localeCompare(b.name);
-    if (key === 'hours')  return sortDir * (a.total_work_hours - b.total_work_hours);
+    if (key === 'hours')  return sortDir * (a.jam_kerja_terhitung - b.jam_kerja_terhitung);
     if (key === 'late')   return sortDir * (a.total_late_minutes - b.total_late_minutes);
     if (key === 'absent') return sortDir * ((a.status_breakdown.TK||0) - (b.status_breakdown.TK||0));
   });

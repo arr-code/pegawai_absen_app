@@ -1,0 +1,159 @@
+{% extends "attendance/base.html" %}
+{% block title %}Kalkulasi SKP — Rekap Kehadiran{% endblock %}
+
+{% block topbar_content %}
+<span class="topbar-title">Kalkulasi SKP</span>
+{% endblock %}
+
+{% block head %}
+<style>
+/* ── SETTINGS STRIP ── */
+.skp-header {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 12px; margin-bottom: 20px;
+}
+.skp-period { font-size: 15px; font-weight: 600; color: var(--gray-800); }
+
+.jadwal-tabs { display: flex; gap: 4px; }
+.jadwal-tab {
+  height: 30px; padding: 0 14px; border-radius: var(--radius);
+  font-family: var(--body-font); font-size: 12px; font-weight: 500;
+  cursor: pointer; border: var(--border); background: var(--white);
+  color: var(--gray-600); text-decoration: none;
+  display: inline-flex; align-items: center;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.jadwal-tab:hover { background: var(--gray-100); }
+.jadwal-tab.active {
+  background: var(--gray-900); color: var(--white);
+  border-color: var(--gray-900);
+}
+
+.setting-strip {
+  display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px;
+}
+.setting-chip {
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--white); border: var(--border); border-radius: var(--radius);
+  padding: 10px 16px; min-width: 140px;
+}
+.setting-chip-label {
+  font-size: 11px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.6px; color: var(--gray-500);
+}
+.setting-chip-value {
+  font-family: var(--mono-font); font-size: 18px; font-weight: 600;
+  color: var(--gray-900);
+}
+
+/* ── PCT BADGE ── */
+.pct-badge {
+  display: inline-block; padding: 2px 7px; border-radius: 4px;
+  font-size: 11px; font-weight: 600; font-family: var(--mono-font);
+}
+.pct-ok   { background: var(--green-light);  color: var(--green); }
+.pct-warn { background: var(--yellow-light); color: var(--yellow); }
+.pct-low  { background: var(--red-light);    color: var(--red); }
+
+/* ── FRACTION CELL ── */
+.frac { display: flex; flex-direction: column; gap: 1px; }
+.frac-top  { font-family: var(--mono-font); font-size: 13px; font-weight: 600; color: var(--gray-800); }
+.frac-bot  { font-family: var(--mono-font); font-size: 11px; color: var(--gray-400); }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="page">
+
+  <!-- ── HEADER ── -->
+  <div class="skp-header">
+    <div>
+      <div style="font-size:12px;color:var(--gray-400);margin-bottom:2px;">Periode</div>
+      <div class="skp-period">{{ period }}</div>
+    </div>
+    <div class="jadwal-tabs">
+      <a href="?jadwal=5" class="jadwal-tab {% if selected == 5 %}active{% endif %}">5 Hari/Minggu</a>
+      <a href="?jadwal=6" class="jadwal-tab {% if selected == 6 %}active{% endif %}">6 Hari/Minggu</a>
+    </div>
+  </div>
+
+  <!-- ── SETTING SUMMARY STRIP ── -->
+  <div class="setting-strip">
+    <div class="setting-chip">
+      <span class="setting-chip-label">Maks Jam / Hari</span>
+      <span class="setting-chip-value">{{ max_jam_per_hari }}j</span>
+    </div>
+    <div class="setting-chip">
+      <span class="setting-chip-label">Hari Kerja Bulan Ini</span>
+      <span class="setting-chip-value">{{ hari_kerja_bulan }} hari</span>
+    </div>
+    <div class="setting-chip">
+      <span class="setting-chip-label">Jam Efektif Bulan Ini</span>
+      <span class="setting-chip-value">{{ jam_kerja_bulan }}j</span>
+    </div>
+  </div>
+
+  <!-- ── EMPLOYEE TABLE ── -->
+  <div class="card">
+    <div class="card-header">
+      <h3>Rekap Kehadiran — Jadwal {{ selected }} Hari/Minggu</h3>
+      <span style="font-size:12px;color:var(--gray-400);">{{ employees|length }} pegawai</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:40px;">No</th>
+          <th>NIP</th>
+          <th>Nama Pegawai</th>
+          <th>Hari Hadir</th>
+          <th>Jam Kerja</th>
+          <th>% Kehadiran</th>
+          <th>% Jam</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for emp in employees %}
+        <tr>
+          <td class="mono" style="color:var(--gray-400);">{{ emp.no }}</td>
+          <td class="mono" style="font-size:12px;">{{ emp.nip }}</td>
+          <td>{{ emp.name }}</td>
+          <td>
+            <div class="frac">
+              <span class="frac-top">{{ emp.work_days }} hari</span>
+              <span class="frac-bot">/ {{ hari_kerja_bulan }} hari</span>
+            </div>
+          </td>
+          <td>
+            <div class="frac">
+              <span class="frac-top">{{ emp.total_jam_capped }}j</span>
+              <span class="frac-bot">/ {{ jam_kerja_bulan }}j</span>
+            </div>
+          </td>
+          <td>
+            {% if emp.pct_hari >= 100 %}
+              <span class="pct-badge pct-ok">{{ emp.pct_hari }}%</span>
+            {% elif emp.pct_hari >= 80 %}
+              <span class="pct-badge pct-warn">{{ emp.pct_hari }}%</span>
+            {% else %}
+              <span class="pct-badge pct-low">{{ emp.pct_hari }}%</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if emp.pct_jam >= 100 %}
+              <span class="pct-badge pct-ok">{{ emp.pct_jam }}%</span>
+            {% elif emp.pct_jam >= 80 %}
+              <span class="pct-badge pct-warn">{{ emp.pct_jam }}%</span>
+            {% else %}
+              <span class="pct-badge pct-low">{{ emp.pct_jam }}%</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" style="text-align:center;color:var(--gray-400);padding:24px;font-size:13px;">Tidak ada data pegawai.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</div>
+{% endblock %}

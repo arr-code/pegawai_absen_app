@@ -1,0 +1,542 @@
+{% extends "attendance/base.html" %}
+{% block title %}Pengaturan — Rekap Kehadiran{% endblock %}
+
+{% block topbar_content %}
+<span class="topbar-title">Pengaturan</span>
+{% endblock %}
+
+{% block head %}
+<style>
+.settings-grid { display: flex; flex-direction: column; gap: 28px; }
+
+/* ── INLINE FORM (tambah row) ── */
+.inline-form {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end;
+  padding: 14px 20px; background: var(--gray-50); border-top: var(--border);
+}
+.field-group { display: flex; flex-direction: column; gap: 4px; }
+.field-group label {
+  font-size: 11px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.6px; color: var(--gray-500);
+}
+.field-group input, .field-group select {
+  height: 34px; padding: 0 10px; border: var(--border); border-radius: var(--radius);
+  font-family: var(--body-font); font-size: 13px; color: var(--gray-800);
+  background: var(--white); outline: none; transition: border-color 0.15s;
+}
+.field-group input:focus, .field-group select:focus { border-color: var(--gray-400); }
+.field-group input[type="number"] { width: 90px; }
+.field-group input[type="date"]   { width: 150px; }
+.field-group input[type="text"]   { width: 180px; }
+
+/* ── BUTTONS ── */
+.btn-sm {
+  height: 34px; padding: 0 14px; border-radius: var(--radius);
+  font-family: var(--body-font); font-size: 12px; font-weight: 500;
+  cursor: pointer; border: none; transition: opacity 0.15s;
+  white-space: nowrap; align-self: flex-end;
+}
+.btn-sm:hover { opacity: 0.8; }
+.btn-add    { background: var(--gray-900); color: var(--white); }
+.btn-save   { background: var(--green);    color: var(--white); }
+.btn-del {
+  background: none; border: 1px solid var(--gray-200); color: var(--gray-500);
+  font-size: 12px; padding: 3px 10px; border-radius: var(--radius); cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.btn-del:hover { background: var(--red-light); color: var(--red); border-color: #fca5a5; }
+.btn-edit {
+  background: none; border: 1px solid var(--gray-200); color: var(--gray-600);
+  font-size: 12px; padding: 3px 10px; border-radius: var(--radius); cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.btn-edit:hover { background: var(--blue-light); color: var(--blue); border-color: #93c5fd; }
+.btn-cancel {
+  background: none; border: 1px solid var(--gray-200); color: var(--gray-500);
+  font-size: 12px; padding: 0 14px; height: 34px; border-radius: var(--radius);
+  cursor: pointer; font-family: var(--body-font); font-weight: 500; align-self: flex-end;
+}
+.btn-cancel:hover { opacity: 0.7; }
+
+/* ── MISC ── */
+.alert { padding: 10px 16px; border-radius: var(--radius); font-size: 13px; margin-bottom: 20px; }
+.alert-success { background: var(--green-light); color: var(--green); border: 1px solid #bbf7d0; }
+.alert-error   { background: var(--red-light);   color: var(--red);   border: 1px solid #fca5a5; }
+.empty-row td  { text-align: center; color: var(--gray-400); font-size: 13px; padding: 20px !important; }
+.action-cell   { display: flex; gap: 4px; align-items: center; }
+.edit-row      { background: var(--gray-50); }
+.edit-row td   { padding: 10px 16px !important; }
+.inline-edit-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+
+/* ── JADWAL CARDS ── */
+.jadwal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 800px) { .jadwal-grid { grid-template-columns: 1fr; } }
+.jadwal-fields { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; padding: 16px 20px; }
+
+/* ── MULTI-ROW INLINE FORM ── */
+.inline-form-stacked { flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+.inline-form-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; padding: 10px 20px; }
+.inline-form-stacked .inline-form-row + .inline-form-row { border-top: var(--border); }
+
+/* ── SUMMARY ── */
+.summary-card {
+  background: var(--white); border: var(--border); border-radius: var(--radius);
+  margin-bottom: 28px; overflow: hidden;
+}
+.summary-card-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px; border-bottom: var(--border);
+}
+.month-form { display: flex; align-items: center; gap: 6px; }
+.month-form select {
+  height: 30px; padding: 0 8px; border: var(--border); border-radius: var(--radius);
+  font-family: var(--body-font); font-size: 12px; color: var(--gray-700);
+  background: var(--white); outline: none; cursor: pointer;
+}
+.btn-calc {
+  height: 30px; padding: 0 12px; background: var(--gray-900); color: var(--white);
+  border: none; border-radius: var(--radius); font-family: var(--body-font);
+  font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.btn-calc:hover { opacity: 0.8; }
+.summary-total-cell {
+  font-family: var(--mono-font); font-size: 18px; font-weight: 600; color: var(--green);
+}
+.breakdown-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.bchip {
+  font-size: 11px; padding: 1px 6px; border-radius: 4px; font-weight: 500;
+  background: var(--gray-100); color: var(--gray-600); border: var(--border); white-space: nowrap;
+}
+.bchip.khusus { background: var(--blue-light); color: var(--blue); border: 1px solid #93c5fd; }
+.tag-5 { background: var(--gray-100); color: var(--gray-700); border: var(--border); }
+.tag-6 { background: var(--blue-light); color: var(--blue); border: 1px solid #93c5fd; }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="page">
+  <div class="section-title" style="margin-bottom:24px;"><h1>Pengaturan</h1></div>
+
+  {% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+  {% if error   %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+  <!-- ── SUMMARY ── -->
+  <div class="summary-card">
+    <div class="summary-card-header">
+      <h3 style="font-size:15px;">Ringkasan Jam Kerja Efektif</h3>
+      <form method="get" class="month-form">
+        <select name="month">
+          {% for num, nama in months %}
+          <option value="{{ num }}" {% if num == sel_month %}selected{% endif %}>{{ nama }}</option>
+          {% endfor %}
+        </select>
+        <select name="year">
+          {% for y in years %}
+          <option value="{{ y }}" {% if y == sel_year %}selected{% endif %}>{{ y }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn-calc">Hitung</button>
+      </form>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Jadwal</th>
+          <th>Jenis Pegawai</th>
+          <th>Total Hari</th>
+          <th>Rincian</th>
+          <th>Total Jam Efektif</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in summary_list %}
+        <tr>
+          <td>
+            <span class="tag {% if s.jadwal.tipe_hari == 5 %}tag-5{% else %}tag-6{% endif %}"
+                  style="font-size:12px;padding:2px 8px;border-radius:4px;font-weight:600;">
+              {{ s.jadwal.tipe_hari }} Hari
+            </span>
+          </td>
+          <td style="font-size:12px;color:var(--gray-600);">
+            {% for jp in s.jenis_list %}{{ jp.nama }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
+          </td>
+          <td class="mono">{{ s.total_hari }} hari</td>
+          <td>
+            <div class="breakdown-row">
+              {% for b in s.breakdown %}
+              <span class="bchip {% if b.is_khusus %}khusus{% endif %}">
+                {% if b.is_khusus %}{{ b.label }} · {% endif %}{{ b.hari_type }}: {{ b.hari }}×{{ b.jam_efektif }}j
+              </span>
+              {% empty %}—{% endfor %}
+            </div>
+          </td>
+          <td class="summary-total-cell">{{ s.total_jam }} jam</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="settings-grid">
+
+    <!-- ── SECTION 1: Jadwal Kerja Dasar ── -->
+    <div class="jadwal-grid">
+      {% for jadwal in jadwal_list %}
+      <div class="card">
+        <div class="card-header">
+          <h3>{{ jadwal.tipe_hari }} Hari / Minggu</h3>
+        </div>
+        <form method="post" class="inline-form inline-form-stacked">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="save_jadwal">
+          <input type="hidden" name="jadwal_pk" value="{{ jadwal.pk }}">
+          <input type="hidden" name="max_jam_per_hari" value="{{ jadwal.max_jam_per_hari }}">
+          <div class="inline-form-row">
+            <div class="field-group">
+              <label>Hari Normal (jam)</label>
+              <input type="number" name="jam_senin_kamis" value="{{ jadwal.jam_senin_kamis }}" min="0.5" max="24" step="0.5" required>
+            </div>
+            <div class="field-group">
+              <label>Istirahat Normal (jam)</label>
+              <input type="number" name="jam_istirahat" value="{{ jadwal.jam_istirahat }}" min="0" max="8" step="0.5" required>
+            </div>
+          </div>
+          <div class="inline-form-row">
+            <div class="field-group">
+              <label>Hari Jumat (jam)</label>
+              <input type="number" name="jam_jumat" value="{{ jadwal.jam_jumat }}" min="0.5" max="24" step="0.5" required>
+            </div>
+            <div class="field-group">
+              <label>Istirahat Jumat (jam)</label>
+              <input type="number" name="jam_istirahat_jumat" value="{{ jadwal.jam_istirahat_jumat }}" min="0" max="8" step="0.5" required>
+            </div>
+            <button type="submit" class="btn-sm btn-save" style="align-self:flex-end">Simpan</button>
+          </div>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- ── SECTION 2: Jenis Pegawai ── -->
+    <div class="card">
+      <div class="card-header">
+        <h3>Jenis Pegawai</h3>
+        <span style="font-size:12px;color:var(--gray-400);">{{ jenis_list|length }} jenis</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Nama</th>
+            <th>Jadwal Kerja</th>
+            <th style="width:100px;"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for j in jenis_list %}
+          <tr id="jenis-row-{{ j.pk }}">
+            <td>{{ j.nama }}</td>
+            <td>
+              <span class="tag {% if j.jadwal_kerja.tipe_hari == 5 %}tag-5{% else %}tag-6{% endif %}"
+                    style="font-size:12px;padding:2px 8px;border-radius:4px;font-weight:500;">
+                {{ j.jadwal_kerja.tipe_hari }} Hari
+              </span>
+            </td>
+            <td>
+              <div class="action-cell">
+                <button type="button" class="btn-edit" onclick="toggleEdit('jenis',{{ j.pk }})">Edit</button>
+                <form method="post" action="{% url 'hapus_jenis_pegawai' j.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn-del">Hapus</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          <tr id="jenis-edit-{{ j.pk }}" class="edit-row" style="display:none;">
+            <td colspan="3">
+              <form method="post" action="{% url 'edit_jenis_pegawai' j.pk %}" class="inline-edit-form">
+                {% csrf_token %}
+                <div class="field-group">
+                  <label>Nama</label>
+                  <input type="text" name="nama" value="{{ j.nama }}" required>
+                </div>
+                <div class="field-group">
+                  <label>Jadwal Kerja</label>
+                  <select name="jadwal_kerja_id">
+                    <option value="{{ jadwal_5.pk }}" {% if j.jadwal_kerja.tipe_hari == 5 %}selected{% endif %}>5 Hari/Minggu</option>
+                    <option value="{{ jadwal_6.pk }}" {% if j.jadwal_kerja.tipe_hari == 6 %}selected{% endif %}>6 Hari/Minggu</option>
+                  </select>
+                </div>
+                <button type="submit" class="btn-sm btn-save">Simpan</button>
+                <button type="button" class="btn-cancel" onclick="toggleEdit('jenis',{{ j.pk }})">Batal</button>
+              </form>
+            </td>
+          </tr>
+          {% empty %}
+          <tr class="empty-row"><td colspan="3">Belum ada jenis pegawai.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <form method="post" class="inline-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_jenis">
+        <div class="field-group">
+          <label>Nama Jenis</label>
+          <input type="text" name="nama" placeholder="contoh: Dokter, Perawat" required>
+        </div>
+        <div class="field-group">
+          <label>Jadwal Kerja</label>
+          <select name="jadwal_kerja_id">
+            <option value="{{ jadwal_5.pk }}">5 Hari/Minggu</option>
+            <option value="{{ jadwal_6.pk }}">6 Hari/Minggu</option>
+          </select>
+        </div>
+        <button type="submit" class="btn-sm btn-add">+ Tambah</button>
+      </form>
+    </div>
+
+    <!-- ── SECTION 3: Jam Kerja Khusus ── -->
+    <div class="card">
+      <div class="card-header">
+        <h3>Jam Kerja Khusus</h3>
+        <span style="font-size:12px;color:var(--gray-400);">{{ jam_khusus|length }} periode</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Jadwal</th>
+            <th>Mulai</th>
+            <th>Selesai</th>
+            <th>Hari Normal</th>
+            <th>Jumat</th>
+            <th>Istirahat</th>
+            <th>Istirahat Jumat</th>
+            <th>Keterangan</th>
+            <th style="width:100px;"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for j in jam_khusus %}
+          <tr id="khusus-row-{{ j.pk }}">
+            <td>
+              <span class="tag {% if j.jadwal_kerja.tipe_hari == 5 %}tag-5{% else %}tag-6{% endif %}"
+                    style="font-size:11px;padding:1px 7px;border-radius:4px;font-weight:500;">
+                {{ j.jadwal_kerja.tipe_hari }}H
+              </span>
+            </td>
+            <td class="mono">{{ j.tanggal_mulai|date:"d/m/Y" }}</td>
+            <td class="mono">{{ j.tanggal_selesai|date:"d/m/Y" }}</td>
+            <td class="mono">{{ j.jam_senin_kamis }}j</td>
+            <td class="mono">{{ j.jam_jumat }}j</td>
+            <td class="mono">{% if j.jam_istirahat %}{{ j.jam_istirahat }}j{% else %}—{% endif %}</td>
+            <td class="mono">{% if j.jam_istirahat_jumat %}{{ j.jam_istirahat_jumat }}j{% else %}—{% endif %}</td>
+            <td>{{ j.keterangan }}</td>
+            <td>
+              <div class="action-cell">
+                <button type="button" class="btn-edit" onclick="toggleEdit('khusus',{{ j.pk }})">Edit</button>
+                <form method="post" action="{% url 'hapus_jam_khusus' j.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn-del">Hapus</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          <tr id="khusus-edit-{{ j.pk }}" class="edit-row" style="display:none;">
+            <td colspan="9" style="padding:0 !important;">
+              <form method="post" action="{% url 'edit_jam_khusus' j.pk %}" class="inline-form inline-form-stacked" style="border-top:none;">
+                {% csrf_token %}
+                <div class="inline-form-row">
+                  <div class="field-group">
+                    <label>Jadwal</label>
+                    <select name="jadwal_kerja_id">
+                      <option value="{{ jadwal_5.pk }}" {% if j.jadwal_kerja.tipe_hari == 5 %}selected{% endif %}>5 Hari</option>
+                      <option value="{{ jadwal_6.pk }}" {% if j.jadwal_kerja.tipe_hari == 6 %}selected{% endif %}>6 Hari</option>
+                    </select>
+                  </div>
+                  <div class="field-group">
+                    <label>Mulai</label>
+                    <input type="date" name="tanggal_mulai" value="{{ j.tanggal_mulai|date:'Y-m-d' }}" required>
+                  </div>
+                  <div class="field-group">
+                    <label>Selesai</label>
+                    <input type="date" name="tanggal_selesai" value="{{ j.tanggal_selesai|date:'Y-m-d' }}" required>
+                  </div>
+                </div>
+                <div class="inline-form-row">
+                  <div class="field-group">
+                    <label>Hari Normal</label>
+                    <input type="number" name="jam_senin_kamis" value="{{ j.jam_senin_kamis }}" min="0.5" max="24" step="0.5" required>
+                  </div>
+                  <div class="field-group">
+                    <label>IstirahatNormal</label>
+                    <input type="number" name="jam_istirahat" value="{{ j.jam_istirahat|default:'' }}" min="0" max="8" step="0.5" placeholder="default jadwal">
+                  </div>
+                  <div class="field-group">
+                    <label>Hari Jumat</label>
+                    <input type="number" name="jam_jumat" value="{{ j.jam_jumat }}" min="0.5" max="24" step="0.5" required>
+                  </div>
+                  <div class="field-group">
+                    <label>Istirahat Jumat</label>
+                    <input type="number" name="jam_istirahat_jumat" value="{{ j.jam_istirahat_jumat|default:'' }}" min="0" max="8" step="0.5" placeholder="default jadwal">
+                  </div>
+                  <div class="field-group">
+                    <label>Keterangan</label>
+                    <input type="text" name="keterangan" value="{{ j.keterangan }}" required>
+                  </div>
+                  <button type="submit" class="btn-sm btn-save">Simpan</button>
+                  <button type="button" class="btn-cancel" onclick="toggleEdit('khusus',{{ j.pk }})">Batal</button>
+                </div>
+              </form>
+            </td>
+          </tr>
+          {% empty %}
+          <tr class="empty-row"><td colspan="9">Belum ada jam kerja khusus.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <form method="post" class="inline-form inline-form-stacked">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_khusus">
+        <div class="inline-form-row">
+          <div class="field-group">
+            <label>Jadwal</label>
+            <select name="jadwal_kerja_id">
+              <option value="{{ jadwal_5.pk }}">5 Hari</option>
+              <option value="{{ jadwal_6.pk }}">6 Hari</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>Mulai</label>
+            <input type="date" name="tanggal_mulai" id="khusus_mulai" required>
+          </div>
+          <div class="field-group">
+            <label>Selesai</label>
+            <input type="date" name="tanggal_selesai" id="khusus_selesai" required>
+          </div>
+        </div>
+        <div class="inline-form-row">
+          <div class="field-group">
+            <label>Hari Normal</label>
+            <input type="number" name="jam_senin_kamis" min="0.5" max="24" step="0.5" placeholder="6.0" required>
+          </div>
+          <div class="field-group">
+            <label>Istirahat Normal</label>
+            <input type="number" name="jam_istirahat" min="0" max="8" step="0.5" placeholder="default jadwal">
+          </div>
+          <div class="field-group">
+            <label>Jumat</label>
+            <input type="number" name="jam_jumat" min="0.5" max="24" step="0.5" placeholder="4.0" required>
+          </div>
+          <div class="field-group">
+            <label>Istirahat Jumat</label>
+            <input type="number" name="jam_istirahat_jumat" min="0" max="8" step="0.5" placeholder="default jadwal">
+          </div>
+          <div class="field-group">
+            <label>Keterangan</label>
+            <input type="text" name="keterangan" placeholder="contoh: Ramadan" required>
+          </div>
+          <button type="submit" class="btn-sm btn-add">+ Tambah</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- ── SECTION 4: Hari Libur ── -->
+    <div class="card">
+      <div class="card-header">
+        <h3>Hari Libur</h3>
+        <span style="font-size:12px;color:var(--gray-400);">{{ hari_libur|length }} periode</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Mulai</th><th>Selesai</th><th>Keterangan</th>
+            <th style="width:100px;"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in hari_libur %}
+          <tr id="libur-row-{{ h.pk }}">
+            <td class="mono">{{ h.tanggal_mulai|date:"d/m/Y" }}</td>
+            <td class="mono">{{ h.tanggal_selesai|date:"d/m/Y" }}</td>
+            <td>{{ h.keterangan }}</td>
+            <td>
+              <div class="action-cell">
+                <button type="button" class="btn-edit" onclick="toggleEdit('libur',{{ h.pk }})">Edit</button>
+                <form method="post" action="{% url 'hapus_hari_libur' h.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn-del">Hapus</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          <tr id="libur-edit-{{ h.pk }}" class="edit-row" style="display:none;">
+            <td colspan="4">
+              <form method="post" action="{% url 'edit_hari_libur' h.pk %}" class="inline-edit-form">
+                {% csrf_token %}
+                <div class="field-group">
+                  <label>Mulai</label>
+                  <input type="date" name="tanggal_mulai" value="{{ h.tanggal_mulai|date:'Y-m-d' }}" required>
+                </div>
+                <div class="field-group">
+                  <label>Selesai</label>
+                  <input type="date" name="tanggal_selesai" value="{{ h.tanggal_selesai|date:'Y-m-d' }}" required>
+                </div>
+                <div class="field-group">
+                  <label>Keterangan</label>
+                  <input type="text" name="keterangan" value="{{ h.keterangan }}" required>
+                </div>
+                <button type="submit" class="btn-sm btn-save">Simpan</button>
+                <button type="button" class="btn-cancel" onclick="toggleEdit('libur',{{ h.pk }})">Batal</button>
+              </form>
+            </td>
+          </tr>
+          {% empty %}
+          <tr class="empty-row"><td colspan="4">Belum ada hari libur.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <form method="post" class="inline-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_libur">
+        <div class="field-group">
+          <label>Mulai</label>
+          <input type="date" name="tanggal_mulai" id="libur_mulai" required>
+        </div>
+        <div class="field-group">
+          <label>Selesai</label>
+          <input type="date" name="tanggal_selesai" id="libur_selesai" required>
+        </div>
+        <div class="field-group">
+          <label>Keterangan</label>
+          <input type="text" name="keterangan" placeholder="contoh: Idul Fitri" required>
+        </div>
+        <button type="submit" class="btn-sm btn-add">+ Tambah</button>
+      </form>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleEdit(type, pk) {
+  const row = document.getElementById(type + '-row-' + pk);
+  const editRow = document.getElementById(type + '-edit-' + pk);
+  const isEditing = editRow.style.display !== 'none';
+  row.style.display = isEditing ? '' : 'none';
+  editRow.style.display = isEditing ? 'none' : '';
+}
+
+function syncDateRange(mulaiId, selesaiId) {
+  const mulai = document.getElementById(mulaiId);
+  const selesai = document.getElementById(selesaiId);
+  if (!mulai || !selesai) return;
+  mulai.addEventListener('change', () => {
+    if (!selesai.value || selesai.value < mulai.value) selesai.value = mulai.value;
+    selesai.min = mulai.value;
+  });
+}
+syncDateRange('libur_mulai',  'libur_selesai');
+syncDateRange('khusus_mulai', 'khusus_selesai');
+</script>
+{% endblock %}

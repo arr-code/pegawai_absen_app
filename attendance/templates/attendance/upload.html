@@ -1,5 +1,9 @@
 {% extends "attendance/base.html" %}
-{% block title %}Upload File — Rekap Kehadiran{% endblock %}
+{% block title %}Kalkulasi Absen — Rekap Kehadiran{% endblock %}
+
+{% block topbar_content %}
+<span class="topbar-title">Kalkulasi Absen</span>
+{% endblock %}
 
 {% block head %}
 <style>
@@ -101,6 +105,20 @@
   color: var(--gray-400);
   line-height: 1.7;
 }
+.btn-ganti {
+  display: block;
+  width: 100%;
+  text-align: center;
+  background: none;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  padding: 8px 16px;
+  font-size: 13px;
+  color: var(--gray-600);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.btn-ganti:hover { background: var(--gray-50); color: var(--gray-900); }
 </style>
 {% endblock %}
 
@@ -131,6 +149,13 @@
     <div class="format-note">
       Format: kolom No, NIP, Nama, Tahun, Bulan diikuti data kehadiran per tanggal (In, Rest, Out, Status, Late).
     </div>
+
+    {% if has_data %}
+    <div style="margin-top:20px;padding-top:20px;border-top:var(--border);display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:12px;color:var(--gray-400);">Data sebelumnya tersedia.</span>
+      <a href="{% url 'dashboard' %}" style="font-size:12px;color:var(--blue);">Lihat Dashboard →</a>
+    </div>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

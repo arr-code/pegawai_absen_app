@@ -1,11 +1,10 @@
 {% extends "attendance/base.html" %}
 {% block title %}{{ emp.name }} — Detail Kehadiran{% endblock %}
 
-{% block nav_extra %}
-<div style="display:flex;align-items:center;gap:8px;margin-left:auto;">
-  <a href="{% url 'dashboard' %}" class="nav-link">← Dashboard</a>
-  <span class="nav-period">{{ period }}</span>
-</div>
+{% block topbar_content %}
+<a href="{% url 'dashboard' %}" style="font-size:12px;color:var(--gray-400);white-space:nowrap">← Dashboard</a>
+<span class="topbar-title" style="margin-left:4px">{{ emp.name }}</span>
+<span class="nav-period" style="margin-left:auto;flex-shrink:0">{{ period }}</span>
 {% endblock %}
 
 {% block head %}
@@ -72,22 +71,33 @@
   font-weight: 600;
 }
 .cal-day {
-  aspect-ratio: 1;
+  min-height: auto;
+  padding: 5px 4px 6px;
   border-radius: 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   cursor: default;
   border: 1px solid var(--gray-100);
   background: var(--white);
   position: relative;
   transition: transform 0.1s;
 }
-.cal-day:not(.cal-empty):hover { transform: scale(1.08); z-index: 2; }
+.cal-day:not(.cal-empty):hover { transform: scale(1.05); z-index: 2; }
 .cal-empty { border-color: transparent; background: transparent; }
 .cal-num { font-size: 12px; font-weight: 600; line-height: 1; color: var(--gray-700); }
 .cal-code { font-family: var(--mono-font); font-size: 9px; margin-top: 2px; }
+.cal-time {
+  font-family: var(--mono-font); font-size: 8px; color: var(--gray-400);
+  margin-top: 3px; white-space: nowrap; line-height: 1.4;
+}
+.cal-time-in  { color: var(--gray-600); }
+.cal-time-out { color: var(--gray-400); }
+.cal-hours {
+  font-family: var(--mono-font); font-size: 9px; color: var(--gray-500);
+  margin-top: 3px; white-space: nowrap;
+}
 .cal-late-dot {
   position: absolute;
   bottom: 3px; right: 3px;
@@ -216,11 +226,7 @@
           <div class="cal-head">Sel</div><div class="cal-head">Rab</div>
           <div class="cal-head">Kam</div><div class="cal-head">Jum</div>
           <div class="cal-head">Sab</div>
-          {# Jan 2026 starts Thursday = 4 empty cells offset #}
-          <div class="cal-day cal-empty"></div>
-          <div class="cal-day cal-empty"></div>
-          <div class="cal-day cal-empty"></div>
-          <div class="cal-day cal-empty"></div>
+          {% for _ in cal_offset %}<div class="cal-day cal-empty"></div>{% endfor %}
           {% for a in emp.attendance %}
           {% with s=a.status %}
           <div class="cal-day
@@ -231,9 +237,16 @@
             {% elif s == 'CM' %}d-CM
             {% elif s == 'TM1-PC1' %}d-mixed
             {% else %}d-TK{% endif %}"
-            title="{{ a.day }} — {{ s|default:'—' }}{% if a.time_in %} | Masuk: {{ a.time_in }}{% endif %}{% if a.time_out %} | Keluar: {{ a.time_out }}{% endif %}{% if a.late_minutes > 0 %} | Terlambat: {{ a.late_minutes }}m{% endif %}">
+            title="{{ a.day }} — {{ s|default:'—' }}{% if a.time_in %} | Masuk: {{ a.time_in|slice:':5' }}{% endif %}{% if a.time_out %} | Keluar: {{ a.time_out|slice:':5' }}{% endif %}{% if a.late_minutes > 0 %} | Terlambat: {{ a.late_minutes }}m{% endif %}">
             <div class="cal-num">{{ a.day }}</div>
             <div class="cal-code">{{ s|default:"—" }}</div>
+            {% if a.time_in or a.time_out %}
+            <div class="cal-time">
+              <div class="cal-time-in">{{ a.time_in|slice:':5'|default:'—' }}</div>
+              <div class="cal-time-out">{{ a.time_out|slice:':5'|default:'—' }}</div>
+            </div>
+            {% endif %}
+            <!-- {% if a.effective_hours %}<div class="cal-hours">{{ a.effective_hours }}j</div>{% endif %} -->
             {% if a.late_minutes > 0 %}<div class="cal-late-dot"></div>{% endif %}
           </div>
           {% endwith %}
@@ -254,6 +267,7 @@
           <th>Jam Masuk</th>
           <th>Jam Keluar</th>
           <th>Jam Kerja</th>
+          <th>Jam Terhitung</th>
           <th>Status</th>
           <th>Terlambat</th>
         </tr>
@@ -264,7 +278,8 @@
           <td class="day-col">{{ a.day }}</td>
           <td class="time-col">{{ a.time_in|default:"—" }}</td>
           <td class="time-col">{{ a.time_out|default:"—" }}</td>
-          <td class="hours-col">{% if a.work_hours %}{{ a.work_hours }} j{% else %}—{% endif %}</td>
+          <td class="time-col" style="color:var(--gray-500)">{% if a.work_hours %}{{ a.work_hours }} j{% else %}—{% endif %}</td>
+          <td class="hours-col">{% if a.effective_hours %}{{ a.effective_hours }} j{% else %}—{% endif %}</td>
           <td>
             {% if a.status %}
             <span class="tag
