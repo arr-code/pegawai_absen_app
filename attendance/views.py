@@ -71,13 +71,23 @@ def _day_effective(raw_hours, weekday, jadwal, status=None):
     return min(max(0.0, raw_hours - istirahat), cap)
 
 
-def _apply_cap(employees, jadwal):
-    """Add jam_kerja_terhitung (capped effective hours) without touching raw total_work_hours."""
+def _apply_cap(employees, jadwal_5, jadwal_6=None, hari_kerja_5=None):
+    """
+    Add jam_kerja_terhitung (capped effective hours) to each employee.
+    If jadwal_6 and hari_kerja_5 are provided, auto-selects jadwal per employee:
+      - work_days > hari_kerja_5  →  use jadwal_6 (6-day schedule)
+      - otherwise                 →  use jadwal_5 (5-day schedule)
+    Also stores jadwal_tipe (5 or 6) on each employee record.
+    """
     from datetime import date
 
     result = []
     for emp in employees:
         year, month = emp['year'], emp['month']
+        if jadwal_6 is not None and hari_kerja_5 is not None and emp['work_days'] > hari_kerja_5:
+            jadwal = jadwal_6
+        else:
+            jadwal = jadwal_5
         total_eff = 0.0
         for a in emp['attendance']:
             status = a.get('status')
@@ -88,20 +98,26 @@ def _apply_cap(employees, jadwal):
             except ValueError:
                 continue
             total_eff += _day_effective(a['work_hours'], wd, jadwal, status=status)
-        result.append({**emp, 'jam_kerja_terhitung': round(total_eff, 2)})
+        result.append({**emp, 'jam_kerja_terhitung': round(total_eff, 2), 'jadwal_tipe': jadwal.tipe_hari})
     return result
 
 
 def dashboard(request):
-    from .models import JadwalKerja
+    from .models import JadwalKerja, HariLibur
 
     employees = _get_session_data(request)
     if not employees:
         return redirect('upload')
 
     jadwal_5, _ = JadwalKerja.objects.get_or_create(tipe_hari=5)
+    jadwal_6, _ = JadwalKerja.objects.get_or_create(tipe_hari=6)
 
-    enriched = _apply_cap(employees, jadwal_5)  # adds jam_kerja_terhitung
+    sample = employees[0]
+    hari_libur_qs = HariLibur.objects.all()
+    hari_kerja_5, _, _ = _hitung_max_jam(sample['year'], sample['month'], jadwal_5, hari_libur_qs)
+
+    # Auto-select jadwal per employee: if work_days > max 5-day working days, use 6-day schedule
+    enriched = _apply_cap(employees, jadwal_5, jadwal_6=jadwal_6, hari_kerja_5=hari_kerja_5)
 
     total_work_hours = sum(e['total_work_hours'] for e in enriched)
     total_late       = sum(e['total_late_minutes'] for e in enriched)
@@ -123,7 +139,6 @@ def dashboard(request):
     ]
     total_entries = sum(x['count'] for x in all_status_labeled) or 1
 
-    sample = employees[0]
     period = f"{MONTH_NAMES.get(sample['month'], sample['month'])} {sample['year']}"
 
     context = {
@@ -138,12 +153,14 @@ def dashboard(request):
         'top_hours':        top_hours,
         'all_status':       all_status_labeled,
         'total_entries':    total_entries,
+        'hari_kerja_5':     hari_kerja_5,
         'max_jam_per_hari': round(float(jadwal_5.jam_senin_kamis) - float(jadwal_5.jam_istirahat), 1),
         'employees_json': json.dumps([
             {'no': e['no'], 'nip': e['nip'], 'name': e['name'],
              'work_days': e['work_days'],
              'total_work_hours': e['total_work_hours'],
              'jam_kerja_terhitung': e['jam_kerja_terhitung'],
+             'jadwal_tipe': e['jadwal_tipe'],
              'total_late_minutes': e['total_late_minutes'], 'late_display': e['late_display'],
              'status_breakdown': e['status_breakdown']}
             for e in enriched
@@ -153,7 +170,7 @@ def dashboard(request):
 
 
 def employee_detail(request, nip):
-    from .models import JadwalKerja
+    from .models import JadwalKerja, HariLibur
 
     employees = _get_session_data(request)
     if not employees:
@@ -164,11 +181,18 @@ def employee_detail(request, nip):
 
     from datetime import date as _date
     jadwal_5, _ = JadwalKerja.objects.get_or_create(tipe_hari=5)
+    jadwal_6, _ = JadwalKerja.objects.get_or_create(tipe_hari=6)
+
+    year, month = emp['year'], emp['month']
+    hari_libur_qs = HariLibur.objects.all()
+    hari_kerja_5, _, _ = _hitung_max_jam(year, month, jadwal_5, hari_libur_qs)
+
+    # Auto-detect: use jadwal_6 if employee worked more days than 5-day schedule allows
+    jadwal = jadwal_6 if emp['work_days'] > hari_kerja_5 else jadwal_5
 
     # Build per-day attendance with effective_hours (day-type-aware cap)
     attendance_eff = []
     total_eff = 0.0
-    year, month = emp['year'], emp['month']
     for a in emp['attendance']:
         eff = None
         status = a.get('status')
@@ -177,7 +201,7 @@ def employee_detail(request, nip):
                 wd = _date(year, month, a['day']).weekday()
             except ValueError:
                 wd = 0
-            eff = round(_day_effective(a['work_hours'], wd, jadwal_5, status=status), 2)
+            eff = round(_day_effective(a['work_hours'], wd, jadwal, status=status), 2)
             total_eff += eff
         attendance_eff.append({**a, 'effective_hours': eff})
 
@@ -199,6 +223,8 @@ def employee_detail(request, nip):
         'STATUS_LABELS': STATUS_LABELS, 'STATUS_COLORS': STATUS_COLORS,
         'period': period,
         'cal_offset': range(cal_offset),
+        'jadwal_tipe': jadwal.tipe_hari,
+        'hari_kerja_5': hari_kerja_5,
     })
 
 
@@ -775,14 +801,17 @@ def _recap_rows(employees):
 
 
 def export_excel(request):
-    from .models import JadwalKerja
+    from .models import JadwalKerja, HariLibur
 
     employees = _get_session_data(request)
     if not employees:
         return redirect('upload')
 
     jadwal_5, _ = JadwalKerja.objects.get_or_create(tipe_hari=5)
-    employees = _apply_cap(employees, jadwal_5)
+    jadwal_6, _ = JadwalKerja.objects.get_or_create(tipe_hari=6)
+    sample = employees[0]
+    hari_kerja_5, _, _ = _hitung_max_jam(sample['year'], sample['month'], jadwal_5, HariLibur.objects.all())
+    employees = _apply_cap(employees, jadwal_5, jadwal_6=jadwal_6, hari_kerja_5=hari_kerja_5)
 
     sample = employees[0]
     period = f"{MONTH_NAMES.get(sample['month'], sample['month'])} {sample['year']}"
@@ -851,14 +880,17 @@ def export_pdf(request):
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib import colors
     from reportlab.lib.units import mm
-    from .models import JadwalKerja
+    from .models import JadwalKerja, HariLibur
 
     employees = _get_session_data(request)
     if not employees:
         return redirect('upload')
 
     jadwal_5, _ = JadwalKerja.objects.get_or_create(tipe_hari=5)
-    employees = _apply_cap(employees, jadwal_5)
+    jadwal_6, _ = JadwalKerja.objects.get_or_create(tipe_hari=6)
+    sample_emp = employees[0]
+    hari_kerja_5, _, _ = _hitung_max_jam(sample_emp['year'], sample_emp['month'], jadwal_5, HariLibur.objects.all())
+    employees = _apply_cap(employees, jadwal_5, jadwal_6=jadwal_6, hari_kerja_5=hari_kerja_5)
 
     sample = employees[0]
     period = f"{MONTH_NAMES.get(sample['month'], sample['month'])} {sample['year']}"

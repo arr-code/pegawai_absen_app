@@ -155,7 +155,14 @@
   <div class="emp-header">
     <div>
       <div class="emp-title">{{ emp.name }}</div>
-      <div class="emp-nip-line">NIP {{ emp.nip }}</div>
+      <div class="emp-nip-line" style="display:flex;align-items:center;gap:8px;">
+        NIP {{ emp.nip }}
+        {% if jadwal_tipe == 6 %}
+        <span style="font-family:var(--mono-font);font-size:10px;background:var(--purple-light);color:var(--purple);border:1px solid #c4b5fd;border-radius:3px;padding:1px 6px;">6 Hari/Minggu</span>
+        {% else %}
+        <span style="font-family:var(--mono-font);font-size:10px;background:var(--blue-light);color:var(--blue);border:1px solid #93c5fd;border-radius:3px;padding:1px 6px;">5 Hari/Minggu</span>
+        {% endif %}
+      </div>
     </div>
   </div>
 

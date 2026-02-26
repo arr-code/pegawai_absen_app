@@ -184,6 +184,10 @@
 
   <!-- EMPLOYEE TABLE -->
   <div class="section">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+      <h3 style="margin:0;">Rekap Pegawai</h3>
+      <span style="font-size:12px;color:var(--gray-500);">Auto jadwal: hari kerja &gt; <strong>{{ hari_kerja_5 }}</strong> hari → formula 6H</span>
+    </div>
     <div class="toolbar">
       <input class="search-input" id="searchInput" type="text" placeholder="Cari nama atau NIP..." oninput="filterTable()">
       <button class="sort-btn active" id="btn-name" onclick="sortTable('name')">A–Z</button>
@@ -243,10 +247,13 @@ function renderTable() {
     const tags = Object.entries(e.status_breakdown).map(([k,v]) => tagHTML(k,v)).join('');
     const lateStyle = e.total_late_minutes > 120 ? 'color:var(--red)' :
                       e.total_late_minutes > 0   ? 'color:var(--yellow)' : '';
+    const jadwalBadge = e.jadwal_tipe === 6
+      ? `<span style="font-family:var(--mono-font);font-size:10px;background:var(--purple-light);color:var(--purple);border:1px solid #c4b5fd;border-radius:3px;padding:1px 5px;margin-left:4px;">6H</span>`
+      : `<span style="font-family:var(--mono-font);font-size:10px;background:var(--blue-light);color:var(--blue);border:1px solid #93c5fd;border-radius:3px;padding:1px 5px;margin-left:4px;">5H</span>`;
     return `<tr>
       <td style="color:var(--gray-400);font-family:var(--mono-font);font-size:12px">${i+1}</td>
       <td><div class="emp-name">${e.name}</div><div class="emp-nip">${e.nip}</div></td>
-      <td><span class="num" style="color:var(--green)">${e.work_days}</span></td>
+      <td><span class="num" style="color:var(--green)">${e.work_days}</span> -${jadwalBadge}</td>
       <td><span class="num" style="color:var(--gray-500)">${e.total_work_hours} j</span></td>
       <td><span class="num" style="color:var(--blue)">${e.jam_kerja_terhitung} j</span></td>
       <td><span class="num" style="${lateStyle}">${e.late_display}</span></td>
